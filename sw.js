@@ -2,7 +2,9 @@
 // استراتژی: Network First برای فایل‌های اصلی اپ + کش برای حالت آفلاین
 // نسخهٔ کش باید هم‌زمان با APP_VERSION در script.js و version.json آپدیت شود
 
-const CACHE_VERSION = "v1.11";
+const CACHE_VERSION = "v1.12";
+const NET_TIMEOUT_MS = 4000;   // v1.12: حداکثر انتظار برای شبکه پیش از نشان دادن نسخه‌ی کش‌شده
+let stalledUntil = 0;          // v1.12: تا این زمان شبکه «راکد» فرض می‌شود و کش بی‌درنگ استفاده می‌شود
 const CACHE_NAME = "food-recorder-" + CACHE_VERSION;
 
 const CORE_ASSETS = [
@@ -62,18 +64,36 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // بقیهٔ فایل‌ها: Network First (همیشه سعی کن نسخهٔ تازه از شبکه بگیری)
-  // و اگر آفلاین بودیم، از کش برگردان
-  event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        const responseClone = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
-        return networkResponse;
+  // بقیهٔ فایل‌ها: Network First (همیشه سعی کن نسخهٔ تازه از شبکه بگیری) و اگر آفلاین بودیم، از کش.
+  // v1.12 — کار با اینترنت مختل (همان درس PFM v1.38.2): اگر اینترنت وصل باشد ولی سایت جواب ندهد
+  // (نه پاسخ، نه خطا)، قبلاً صفحه تا ابد سفید می‌ماند. حالا حداکثر NET_TIMEOUT_MS منتظر شبکه می‌مانیم و بعد
+  // نسخه‌ی کش‌شده نشان داده می‌شود؛ دریافت از شبکه در پس‌زمینه ادامه دارد و اگر رسید کش را به‌روز می‌کند.
+  const req = event.request;
+  // اگر همین چند لحظه پیش شبکه جواب نداده، برای بقیهٔ فایل‌ها (style.css، script.js) دوباره ۴ ثانیه صبر نکن
+  const waitMs = Date.now() < stalledUntil ? 0 : NET_TIMEOUT_MS;
+  const net = fetch(req).then((networkResponse) => {
+    stalledUntil = 0;
+    if (networkResponse && networkResponse.status === 200) {
+      const responseClone = networkResponse.clone();
+      caches.open(CACHE_NAME).then((cache) => cache.put(req, responseClone));
+    }
+    return networkResponse;
+  });
+  const fromCache = () =>
+    caches.match(req).then((cached) => cached || (req.mode === "navigate" ? caches.match("index.html") : null));
+  event.respondWith(new Promise((resolve) => {
+    let settled = false;
+    net.then(
+      (r) => { if (!settled) { settled = true; resolve(r); } },
+      () => fromCache().then((c) => c || caches.match("index.html")).then((c) => {
+        if (!settled) { settled = true; resolve(c || Response.error()); }
       })
-      .catch(() =>
-        caches.match(event.request).then((cached) => cached || caches.match("index.html"))
-      )
-  );
+    );
+    setTimeout(() => {
+      if (settled) return;
+      stalledUntil = Date.now() + 30000;
+      fromCache().then((c) => { if (c && !settled) { settled = true; resolve(c); } });
+    }, waitMs);
+  }));
+  event.waitUntil(net.catch(() => {}));
 });
-
