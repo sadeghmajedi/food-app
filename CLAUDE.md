@@ -107,3 +107,10 @@ navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
 - **قبل از commit، جاوااسکریپت را validate کن.** حداقل با `node --check script.js` و `node --check sw.js` مطمئن شو سینتکس معتبر است (اپ build/lint خودکار ندارد، پس این تنها شبکه‌ی ایمنی قبل از push است).
 - **تست روی دستگاه واقعی، نه فقط دسکتاپ.** رفتارهای حیاتی این اپ (نصب PWA، به‌روزرسانی Service Worker، `updateViaCache`، جدایی فضای Home Screen/Safari) در iOS Safari دسکتاپ یا Chrome DevTools به‌درستی شبیه‌سازی نمی‌شوند؛ قبل از تأیید هر تغییر مرتبط با SW/PWA/آپدیت، روی یک آیفون واقعی (هم در Safari و هم در نسخه‌ی نصب‌شده روی هوم) تست کن.
 - **تغییرات مستقیم روی برنچ `main` انجام شوند، نه روی برنچ جدا.** به‌طور پیش‌فرض commit را مستقیم روی `main` بساز و push کن. Pull Request فقط وقتی ساخته شود که کاربر صریحاً درخواست PR بدهد.
+
+## به‌روزرسانی مطمئن‌تر (v1.13، ۲۴ دسامبر ۲۰۲۶) — بر توضیح‌های قدیمی‌تر این فایل مقدم است
+- `activate` فقط کش‌های `food-recorder-` را پاک می‌کند؛ دامنه‌ی `sadeghmajedi.github.io` با اپ‌های دیگر مشترک است. هرگز `caches.keys()` را بدون فیلتر پیشوند پاک نکن و `getRegistrations()`/`unregister()` صدا نزن (اعلان mediceen از کار می‌افتد).
+- `install` فایل‌ها را با `cache:'reload'` می‌گیرد تا HTML کهنه از کش HTTP وارد کش نسخه‌ی جدید نشود.
+- بررسی نسخه هنگام بازگشت به اپ، حداکثر هر ۱۰ دقیقه.
+- در `fetch`، فایل‌های خود اپ با `cache:'no-cache'` گرفته می‌شوند تا `index.html`، `script.js` و `style.css` از دو نسخه با هم ترکیب نشوند.
+- نصب همچنان با نوار و لمس کاربر (`SKIP_WAITING`).

@@ -1,5 +1,5 @@
 // ==================== تنظیمات اولیه ====================
-const APP_VERSION = "1.12";
+const APP_VERSION = "1.13";
 const DEFAULT_GROUPS = [
   "غذاهای ایرانی",
   "غذاهای فست‌فود",
@@ -87,15 +87,25 @@ if ("serviceWorker" in navigator) {
       console.warn("ثبت Service Worker ناموفق بود:", err);
     });
 
-    // وقتی نسخهٔ جدید فعال شد، صفحه فقط یک‌بار رفرش شود
+    // وقتی نسخهٔ جدید فعال شد (بعد از لمس دکمهٔ نوار)، صفحه فقط یک‌بار رفرش شود؛ در نصب اول لازم نیست
+    let hadSW = !!navigator.serviceWorker.controller;
     let alreadyRefreshed = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadSW) { hadSW = true; return; }
       if (alreadyRefreshed) return;
       alreadyRefreshed = true;
       window.location.reload();
     });
   });
 }
+
+// v1.13: هنگام بازگشت به اپ، حداکثر هر ۱۰ دقیقه یک بار نسخهٔ جدید بررسی شود (نوار خودش ظاهر می‌شود)
+let lastUpdCheck = Date.now();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || Date.now() - lastUpdCheck < 600000) return;
+  lastUpdCheck = Date.now();
+  if (swRegistration) swRegistration.update().catch(() => {});
+});
 
 function showUpdateBanner() {
   if (document.getElementById("updateBanner")) return;
@@ -1197,6 +1207,9 @@ function saveDishIngEditor() {
 // بعد از آپدیت، ورودی‌های جدیدتر از food_seen_version یک‌بار در پنجره نمایش داده می‌شوند.
 // نسخه‌ای که ورودی ندارد پنجره‌ای باز نمی‌کند. food_seen_version مخصوص دستگاه است و در پشتیبان نمی‌آید.
 const WHATS_NEW = [
+  { v: "1.13", items: [
+    "به‌روزرسانی مطمئن‌تر شد: نسخه‌ی جدید بی‌اجازه وسط کار بارگذاری نمی‌شود و اپ با اینترنت ضعیف سالم می‌ماند.",
+  ]},
   { v: "1.12", items: [
     "اگر اینترنت وصل باشد ولی سایت اپ جواب ندهد، اپ دیگر سفید نمی‌ماند و بعد از چند ثانیه از نسخه‌ی ذخیره‌شده روی گوشی باز می‌شود.",
   ]},
@@ -1280,7 +1293,11 @@ async function checkUpdate() {
       status.style.background = "#fff3cd";
       status.style.color = "#856404";
       status.innerHTML = "🆕 نسخهٔ جدیدی موجود است: " + escapeHtml(remoteVersion) +
-        " (نسخهٔ فعلی شما: " + APP_VERSION + ")<br>برای دریافت نسخهٔ جدید، صفحه را کاملاً ببندید و از لینک اپ دوباره باز کنید.";
+        " (نسخهٔ فعلی شما: " + APP_VERSION + ")<br>برای نصب، در نوار بالای صفحه «اعمال و بارگذاری مجدد» را بزنید. اگر نوار هنوز نیامده، چند لحظه صبر کنید.";
+      if (swRegistration) {
+        if (swRegistration.waiting) showUpdateBanner();
+        else swRegistration.update().catch(() => {});
+      }
     }
   } catch (err) {
     status.style.background = "#fdecea";

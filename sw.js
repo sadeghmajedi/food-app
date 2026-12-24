@@ -2,7 +2,7 @@
 // استراتژی: Network First برای فایل‌های اصلی اپ + کش برای حالت آفلاین
 // نسخهٔ کش باید هم‌زمان با APP_VERSION در script.js و version.json آپدیت شود
 
-const CACHE_VERSION = "v1.12";
+const CACHE_VERSION = "v1.13";
 const NET_TIMEOUT_MS = 4000;   // v1.12: حداکثر انتظار برای شبکه پیش از نشان دادن نسخه‌ی کش‌شده
 let stalledUntil = 0;          // v1.12: تا این زمان شبکه «راکد» فرض می‌شود و کش بی‌درنگ استفاده می‌شود
 const CACHE_NAME = "food-recorder-" + CACHE_VERSION;
@@ -21,7 +21,10 @@ const CORE_ASSETS = [
 // ==================== نصب: کش‌کردن فایل‌های اصلی ====================
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(
+      // v1.13: cache:"reload" تا فایل کهنه از کش HTTP وارد کش نسخه‌ی جدید نشود
+      CORE_ASSETS.map((f) => new Request(f, { cache: "reload" }))
+    ))
   );
 });
 
@@ -32,7 +35,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith("food-recorder-") && key !== CACHE_NAME) // فقط کش‌های همین اپ
             .map((key) => caches.delete(key))
         )
       )
@@ -71,7 +74,10 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   // اگر همین چند لحظه پیش شبکه جواب نداده، برای بقیهٔ فایل‌ها (style.css، script.js) دوباره ۴ ثانیه صبر نکن
   const waitMs = Date.now() < stalledUntil ? 0 : NET_TIMEOUT_MS;
-  const net = fetch(req).then((networkResponse) => {
+  // v1.13: HTML، JS و CSS با سرور تطبیق داده می‌شوند (no-cache) تا فایل‌های دو نسخه با هم ترکیب نشوند
+  const net = (url.origin === self.location.origin
+    ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
+    : fetch(req)).then((networkResponse) => {
     stalledUntil = 0;
     if (networkResponse && networkResponse.status === 200) {
       const responseClone = networkResponse.clone();
