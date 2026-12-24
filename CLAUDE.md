@@ -114,3 +114,4 @@ navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
 - بررسی نسخه هنگام بازگشت به اپ، حداکثر هر ۱۰ دقیقه.
 - در `fetch`، فایل‌های خود اپ با `cache:'no-cache'` گرفته می‌شوند تا `index.html`، `script.js` و `style.css` از دو نسخه با هم ترکیب نشوند.
 - نصب همچنان با نوار و لمس کاربر (`SKIP_WAITING`).
+- v1.14: پاسخ خطای سرور (۴۰۰ به بالا) برای فایل‌های خود اپ = کش سالم؛ `index.html` فقط برای ناوبری جایگزین می‌شود، نه به‌جای `script.js`/`style.css`.

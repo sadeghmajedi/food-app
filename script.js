@@ -1,5 +1,5 @@
 // ==================== تنظیمات اولیه ====================
-const APP_VERSION = "1.13";
+const APP_VERSION = "1.14";
 const DEFAULT_GROUPS = [
   "غذاهای ایرانی",
   "غذاهای فست‌فود",
@@ -1207,6 +1207,9 @@ function saveDishIngEditor() {
 // بعد از آپدیت، ورودی‌های جدیدتر از food_seen_version یک‌بار در پنجره نمایش داده می‌شوند.
 // نسخه‌ای که ورودی ندارد پنجره‌ای باز نمی‌کند. food_seen_version مخصوص دستگاه است و در پشتیبان نمی‌آید.
 const WHATS_NEW = [
+  { v: "1.14", items: [
+    "اگر سایت اپ موقتاً خطا بدهد، اپ از نسخه‌ی ذخیره‌شده روی گوشی باز می‌شود.",
+  ]},
   { v: "1.13", items: [
     "به‌روزرسانی مطمئن‌تر شد: نسخه‌ی جدید بی‌اجازه وسط کار بارگذاری نمی‌شود و اپ با اینترنت ضعیف سالم می‌ماند.",
   ]},
@@ -1285,7 +1288,7 @@ async function checkUpdate() {
     const remoteVersion = data.version;
     if (!remoteVersion) throw new Error("no version field");
 
-    if (remoteVersion === APP_VERSION) {
+    if (cmpVer(remoteVersion, APP_VERSION) <= 0) {
       status.style.background = "#e6f7ee";
       status.style.color = "#2f7a52";
       status.innerHTML = "✅ شما از آخرین نسخه استفاده می‌کنید (نسخه " + APP_VERSION + ")";

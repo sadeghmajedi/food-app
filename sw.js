@@ -2,7 +2,7 @@
 // استراتژی: Network First برای فایل‌های اصلی اپ + کش برای حالت آفلاین
 // نسخهٔ کش باید هم‌زمان با APP_VERSION در script.js و version.json آپدیت شود
 
-const CACHE_VERSION = "v1.13";
+const CACHE_VERSION = "v1.14";
 const NET_TIMEOUT_MS = 4000;   // v1.12: حداکثر انتظار برای شبکه پیش از نشان دادن نسخه‌ی کش‌شده
 let stalledUntil = 0;          // v1.12: تا این زمان شبکه «راکد» فرض می‌شود و کش بی‌درنگ استفاده می‌شود
 const CACHE_NAME = "food-recorder-" + CACHE_VERSION;
@@ -90,8 +90,14 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(new Promise((resolve) => {
     let settled = false;
     net.then(
-      (r) => { if (!settled) { settled = true; resolve(r); } },
-      () => fromCache().then((c) => c || caches.match("index.html")).then((c) => {
+      (r) => {
+        if (settled) return;
+        if (r.status < 400 || url.origin !== self.location.origin) { settled = true; resolve(r); return; }
+        // v1.14: خطای سرور (مثل 503) هم مثل قطع شبکه است؛ اگر کش سالم هست همان استفاده شود
+        fromCache().then((c) => { if (!settled) { settled = true; resolve(c || r); } });
+      },
+      // index.html فقط برای خود صفحه (داخل fromCache)، نه به‌جای script.js یا style.css
+      () => fromCache().then((c) => {
         if (!settled) { settled = true; resolve(c || Response.error()); }
       })
     );
